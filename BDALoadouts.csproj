@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- dotnet build -c Release -p:KSPDir=<KSP install> -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <Configurations>Release</Configurations>
+    <RootNamespace>BDALoadouts</RootNamespace>
+    <AssemblyName>BDALoadouts</AssemblyName>
+    <LangVersion>7.3</LangVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Deterministic>true</Deterministic>
+    <Optimize>true</Optimize>
+    <DebugType>none</DebugType>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <Managed>$(KSPDir)\KSP_x64_Data\Managed</Managed>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Source\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(Managed)\UnityEngine*.dll"><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(Managed)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <Target Name="RequireKspDir" BeforeTargets="ResolveAssemblyReferences" Condition="'$(KSPDir)' == ''">
+    <Error Text="Set KSPDir to your Kerbal Space Program installation." />
+  </Target>
+</Project>
