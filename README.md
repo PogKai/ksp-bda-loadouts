@@ -6,9 +6,10 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-0.5.0-2b7bb9?style=flat-square)](CHANGELOG.md)
+[![Release](https://img.shields.io/github/v/release/PogKai/ksp-bda-loadouts?style=flat-square&label=release&color=2b7bb9)](https://github.com/PogKai/ksp-bda-loadouts/releases/latest)
 [![KSP](https://img.shields.io/badge/KSP-1.12.x-4c9a4c?style=flat-square)](#install)
-[![BDArmory+](https://img.shields.io/badge/BDArmory+-1.13.1-lightgrey?style=flat-square)](#install)
+[![BDArmory+](https://img.shields.io/badge/BDArmory+-1.13.1-c77d2e?style=flat-square)](#install)
+[![License](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey?style=flat-square)](license.md)
 
 **[Download](https://github.com/PogKai/ksp-bda-loadouts/releases/latest)**
 &nbsp;·&nbsp; [Install](#install)
@@ -95,6 +96,31 @@ It works at KSC and all around it, and on every runway, including those from Ker
 
 <br>
 
+## License
+
+[CC BY-NC-SA 4.0](license.md): free to use and share, never to sell. You can:
+
+| | |
+|---|---|
+| **Use it** | In your own game, videos, streams and screenshots |
+| **Change it** | Fork it, modify it, fix it, build on it |
+| **Share it** | Redistribute it, or bundle it in a free modpack |
+| **Reuse the code** | Put any part of it in your own free mods and projects |
+
+As long as you:
+
+* **Credit PogKai** and link back to this repository
+* **Don't sell it**, or anything built from it, or put it behind a paywall
+* **Use the same license** for anything you share that's built from it
+
+<br>
+
+## Credits
+
+Built for [BDArmory](https://github.com/BrettRyland/BDArmory). The steps that bring a store into flight on the runway are adapted from its missile reload code, by BahamutoD, Papa_Joe and the BDArmory contributors, and stay under CC BY-SA.
+
+<br>
+
 ## Building from source
 
 `dotnet build BDALoadouts.csproj -c Release -p:KSPDir="<your KSP folder>"`
@@ -103,12 +129,12 @@ It works at KSC and all around it, and on every runway, including those from Ker
 
 ## Free, always
 
-Every version of this mod is free. If you paid for it anywhere, that money didn't go to me.
+Every version of this mod is free. If you paid for it anywhere, that money didn't go to me. Get it from the [official releases](https://github.com/PogKai/ksp-bda-loadouts/releases).
 
 <br>
 
 <div align="center">
 
-by PogKai
+CC BY-NC-SA 4.0 · by PogKai
 
 </div>

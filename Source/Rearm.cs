@@ -145,7 +145,7 @@ namespace BDALoadouts
                 p.transform.SetPositionAndRotation(pose.Pos, pose.Rot);
                 p.missionID = host.missionID;
 
-                // Briefly its own vessel with colliders off, the way BDA's own rail reload brings a part into the world.
+                // Adapted from BDArmory's ModuleMissileRearm (CC BY-SA): briefly its own vessel, with colliders off.
                 var cols = p.GetComponentsInChildren<Collider>(false);
                 CollisionManager.IgnoreCollidersOnVessel(v, cols);
                 foreach (var c in cols) c.enabled = false;
