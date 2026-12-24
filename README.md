@@ -7,16 +7,30 @@
 <br>
 
 [![Release](https://img.shields.io/github/v/release/PogKai/ksp-bda-loadouts?style=flat-square&label=release&color=2b7bb9)](https://github.com/PogKai/ksp-bda-loadouts/releases/latest)
-[![KSP](https://img.shields.io/badge/KSP-1.12.x-4c9a4c?style=flat-square)](#install)
-[![BDArmory+](https://img.shields.io/badge/BDArmory+-1.13.1-c77d2e?style=flat-square)](#install)
+[![KSP](https://img.shields.io/badge/KSP-1.12.x-4c9a4c?style=flat-square)](#requirements)
+[![BDArmory+](https://img.shields.io/badge/BDArmory+-1.13.1-c77d2e?style=flat-square)](#requirements)
 [![License](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey?style=flat-square)](license.md)
 
 **[Download](https://github.com/PogKai/ksp-bda-loadouts/releases/latest)**
+&nbsp;·&nbsp; [Requirements](#requirements)
 &nbsp;·&nbsp; [Install](#install)
 &nbsp;·&nbsp; [On the runway](#on-the-runway)
 &nbsp;·&nbsp; [Changelog](CHANGELOG.md)
 
 </div>
+
+<br>
+
+## Requirements
+
+| | | |
+|---|---|---|
+| **KSP** | 1.12.x | Required |
+| [**BDArmory+**](https://github.com/BrettRyland/BDArmory/releases) | 1.13.1 | Required |
+| [**ModuleManager**](https://github.com/sarbian/ModuleManager) | Latest | Required by BDArmory+ |
+| [**Physics Range Extender**](https://github.com/jrodrigv/PhysicsRangeExtender/releases) | Latest | Required by BDArmory+ |
+
+None of these are in this mod's zip. LunaMultiplayer and Kerbal Konstructs are supported, but optional.
 
 <br>
 
@@ -42,11 +56,11 @@ Arm any BDArmory craft from one screen: click a hardpoint, pick a weapon, fly. S
 
 ## Install
 
-1. Install BDArmory+ 1.13.1, then download the zip from the [latest release](https://github.com/PogKai/ksp-bda-loadouts/releases/latest)
+1. Install the [required mods](#requirements), then download the zip from the [latest release](https://github.com/PogKai/ksp-bda-loadouts/releases/latest)
 2. Copy the `BDALoadouts` folder (inside the zip's `GameData`) into your KSP `GameData/`
 3. Open a craft in the SPH or VAB and click the loadout button on the toolbar
 
-KSP 1.12.x · needs BDArmory+ · to upgrade, copy the new folder over the old one; your loadouts stay in `GameData/BDALoadouts/PluginData` · to remove, delete the folder. Your craft keep their weapons, because a loadout is only ordinary parts.
+To upgrade, copy the new folder over the old one; your loadouts stay in `GameData/BDALoadouts/PluginData` · to remove, delete the folder. Your craft keep their weapons, because a loadout is only ordinary parts.
 
 <br>
 
