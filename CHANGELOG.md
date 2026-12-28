@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+Fixed the invisible Loadouts window that could block camera movement on stock KSP.
+
 ## 0.5.0
 
 First release, for KSP 1.12.x with BDArmory+ 1.13.1.

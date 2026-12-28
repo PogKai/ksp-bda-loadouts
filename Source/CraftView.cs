@@ -241,9 +241,8 @@ namespace BDALoadouts
             foreach (var sr in skins)
             {
                 if (sr == null || !sr.enabled || !sr.gameObject.activeInHierarchy || sr.sharedMesh == null) continue;
-                // Baked with the renderer's scale, so only position and rotation are applied after.
-                var m = new Mesh(); sr.BakeMesh(m, true); baked.Add(m);
-                meshes.Add(new KeyValuePair<Mesh, Matrix4x4>(m, inv * Matrix4x4.TRS(sr.transform.position, sr.transform.rotation, Vector3.one)));
+                var m = new Mesh(); sr.BakeMesh(m); baked.Add(m);
+                meshes.Add(new KeyValuePair<Mesh, Matrix4x4>(m, inv * sr.transform.localToWorldMatrix));
                 var owner = sr.GetComponentInParent<Part>(); if (owner != null) DrawnParts.Add(owner);
                 dimSource.Add(owner != null && dimIds.Contains(owner.GetInstanceID())); sources.Add(new KeyValuePair<Part, KeyValuePair<Mesh, Matrix4x4>>(owner, meshes[meshes.Count - 1]));
             }

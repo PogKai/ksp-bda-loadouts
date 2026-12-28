@@ -137,6 +137,8 @@ Built for [BDArmory](https://github.com/BrettRyland/BDArmory). The steps that br
 
 ## Building from source
 
+Use a stock KSP 1.12.x folder for release builds. Retooled uses a different version of Unity.
+
 `dotnet build BDALoadouts.csproj -c Release -p:KSPDir="<your KSP folder>"`
 
 <br>
