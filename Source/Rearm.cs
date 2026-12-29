@@ -40,16 +40,17 @@ namespace BDALoadouts
             catch { return false; }
         }
 
-        public static int Apply(Vessel v, List<KeyValuePair<Slot, WeaponInfo>> changes, Quaternion craftRot, Vector3 nose, Func<Slot, WeaponInfo, Trim> trimOf, Action<Slot, WeaponInfo, Part> placed, Action<List<Part>> built)
+        public static int Apply(Vessel v, List<KeyValuePair<Slot, WeaponInfo>> changes, Quaternion craftRot, Vector3 nose, Func<Slot, WeaponInfo, Trim> trimOf, Action<Slot, WeaponInfo, Part> placed, Action<List<Part>> built, bool refueling)
         {
             if (BlockReason(v) != null || Addon.Instance == null) return 0;
+            Lmp.BeginRearm(v);
             busyUntil = Time.realtimeSinceStartup + 30f;
             foreach (var kv in changes)
             {
                 if (kv.Key.Weapon != null) { Remove(kv.Key.Weapon); kv.Key.Weapon = null; kv.Key.Info = null; }
                 if (kv.Value != null) Addon.Instance.StartCoroutine(SpawnStore(v, kv.Key, kv.Value, craftRot, nose, trimOf(kv.Key, kv.Value), placed, built));
             }
-            Addon.Instance.StartCoroutine(Announce(v, changes.Select(kv => kv.Key.Host).Distinct().ToList()));
+            Addon.Instance.StartCoroutine(Announce(v, refueling, changes.Select(kv => kv.Key.Host).Distinct().ToList()));
             return changes.Count;
         }
 
@@ -69,12 +70,13 @@ namespace BDALoadouts
             }
         }
 
-        // Once every new weapon is on, multiplayer gets the whole craft again; LMP's docking path never sees these parts.
-        static IEnumerator Announce(Vessel v, List<Part> hosts)
+        // REARM sends its final snapshot after refueling.
+        static IEnumerator Announce(Vessel v, bool refueling, List<Part> hosts)
         {
             yield return null;
             while (Busy > 0) yield return null;
             RefreshMounts(v, hosts);
+            if (refueling) yield break;
             yield return new WaitForSeconds(0.5f);
             Lmp.SendCraft(v);
         }
@@ -130,11 +132,20 @@ namespace BDALoadouts
             finally { if (Busy > 0) Busy--; }
         }
 
+        static int lastSpawnFrame = -1;
+
         static IEnumerator Spawn(Vessel v, Part host, AttachNode hostNode, bool surface, AvailablePart ap, ConfigNode state, string title, Func<WeaponPose> poseNow, WeaponPose pose, List<Part> made)
         {
             Busy++;
             try
             {
+                if (Lmp.Online)
+                {
+                    while (lastSpawnFrame == Time.frameCount) yield return null;
+                    if (v == null || v != FlightGlobals.ActiveVessel || !v.loaded || host == null || host.vessel != v || Lmp.LockProblem(v) != null) yield break;
+                    lastSpawnFrame = Time.frameCount;
+                    pose = poseNow();
+                }
                 var state0 = HighLogic.CurrentGame.flightState;
                 var pps = new ProtoPartSnapshot(CustomStores.WithState(Snapshot(ap.partPrefab), state), v.protoVessel, HighLogic.CurrentGame);
                 if (pps.flightID == 0 || state0.ContainsFlightID(pps.flightID)) pps.flightID = ShipConstruction.GetUniqueFlightID(state0);
@@ -182,7 +193,7 @@ namespace BDALoadouts
                     if (pn != null) pn.attachedPart = host;
                     if (hostNode != null) hostNode.attachedPart = p;
                 }
-                p.Couple(host);
+                Lmp.Couple(p, host);
                 // Couple clears the craft's staging icons; docking puts them back the same way.
                 host.vessel.ResumeStaging(); RedrawGauges(host.vessel);
                 foreach (var c in cols) if (c != null) c.enabled = true;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+Rearming in Luna Multiplayer now sends the finished loadout together so other players spend less time waiting for the plane to reload.
+
 ## 0.5.1
 
 Fixed the invisible Loadouts window that could block camera movement on stock KSP.

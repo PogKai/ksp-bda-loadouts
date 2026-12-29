@@ -2201,7 +2201,7 @@ namespace BDALoadouts
                 var e = entry;
                 foreach (var kv in changes) e.SetHeld(kv.Key.Mount, null, null);
                 n = Rearm.Apply(FlightGlobals.ActiveVessel, changes.ToList(), craftRot, nose, TrimFor, (s, w, p) => { e.SetHeld(s.Mount, p, w.Name, s.State); e.Save(); Addon.Instance?.MarkDirty(); },
-                    store => { if (store[0] != null) Rearm.Levels(store[0].vessel, e, store, back ? true : record ? false : (bool?)null); e.Save(); });
+                    store => { if (store[0] != null) Rearm.Levels(store[0].vessel, e, store, back ? true : record ? false : (bool?)null); e.Save(); }, back);
             }
             entry.Save();
             Refresh();
