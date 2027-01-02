@@ -82,6 +82,8 @@ namespace BDALoadouts
         {
             w.transform.SetPositionAndRotation(pose.Pos, pose.Rot);
             w.attPos = w.transform.localPosition - w.attPos0;
+            w.attRotation = w.attRotation * Quaternion.Inverse(w.attRotation0) * w.transform.localRotation;
+            w.attRotation0 = w.transform.localRotation;
             GameEvents.onEditorPartEvent.Fire(ConstructionEventType.PartOffset, w);
             GameEvents.onEditorPartEvent.Fire(ConstructionEventType.PartRotated, w);
         }

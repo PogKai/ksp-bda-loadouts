@@ -65,7 +65,8 @@ namespace BDALoadouts
                     var f = m.GetType().GetField("Armed", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                     if (f != null && f.FieldType == typeof(bool)) f.SetValue(m, false);
                 }
-                x.OnJustAboutToBeDestroyed = null;
+                // Empty, not null: KSP calls it unchecked, and a failure there skips the rest of the part's clean-up.
+                x.OnJustAboutToBeDestroyed = delegate { };
                 x.Die();
             }
         }
@@ -223,6 +224,55 @@ namespace BDALoadouts
                     e.SetFuel(p.persistentId, id, r.resourceName, want);
                 }
             }
+        }
+
+        // A part's right-click settings and action groups, ready to put on its replacement.
+        public static Action<Part> Settings(Part from)
+        {
+            string name = from.partInfo.name; var todo = new List<Action<Part>>();
+            for (int i = 0; i < from.Modules.Count; i++)
+            {
+                int at = i; var m = from.Modules[i]; string kind = m.moduleName; if (kind == "TweakScale") continue;
+                foreach (BaseField f in m.Fields)
+                {
+                    if (!f.isPersistant || !f.guiActiveEditor) continue;
+                    string field = f.name; var value = f.GetValue(m); if (value == null || !(value is string || value.GetType().IsPrimitive)) continue;
+                    todo.Add(p => { var x = at < p.Modules.Count ? p.Modules[at] : null; if (x != null && x.moduleName == kind) x.Fields[field]?.SetValue(value, x); });
+                }
+                foreach (BaseAction a in m.Actions)
+                {
+                    string act = a.name; var g = a.actionGroup;
+                    todo.Add(p => { var x = at < p.Modules.Count ? p.Modules[at] : null; if (x == null || x.moduleName != kind) return; var b = x.Actions[act]; if (b != null) b.actionGroup = g; });
+                }
+            }
+            return p => { if (p == null || p.partInfo.name != name) return; foreach (var t in todo) try { t(p); } catch (Exception e) { Debug.LogWarning("[BDALoadouts] setting not kept: " + e.Message); } };
+        }
+
+        // What a store's parts hold, and the levels REARM and REFUEL keep for them, so its replacement can take them over.
+        public class Load { public string Part, Resource; public int Index; public double Amount; public double? Launch; public float? Set; }
+        public static List<Load> Note(Vessel v, CraftEntry e, List<Part> store)
+        {
+            var rt = v.rootPart.transform; Library.Prints(v.parts, rt, e); var l = new List<Load>();
+            for (int i = 0; i < store.Count; i++) foreach (PartResource r in store[i].Resources)
+            {
+                uint id = Library.Print(store[i], rt); double want; float share;
+                l.Add(new Load { Part = store[i].partInfo.name, Resource = r.resourceName, Index = i, Amount = r.amount, Launch = e.FuelLevel(store[i].persistentId, id, r.resourceName, out want) ? want : (double?)null,
+                    Set = Goals.TryGetValue(v.id + "|id" + store[i].persistentId + "|" + r.resourceName, out share) || Goals.TryGetValue(v.id + "|" + id + "|" + r.resourceName, out share) ? share : (float?)null });
+            }
+            return l;
+        }
+        public static void GiveBack(Vessel v, CraftEntry e, List<Part> store, List<Load> had)
+        {
+            if (v == null || v.rootPart == null) return;
+            var rt = v.rootPart.transform; Library.Prints(v.parts, rt, e);
+            foreach (var h in had)
+            {
+                var p = h.Index < store.Count ? store[h.Index] : null; if (p == null || p.partInfo.name != h.Part) continue;
+                var r = p.Resources[h.Resource]; if (r == null) continue;
+                uint id = Library.Print(p, rt); r.amount = Math.Min(h.Amount, r.maxAmount);
+                e.SetFuel(p.persistentId, id, h.Resource, h.Launch ?? r.amount); SetGoal(v, p, id, h.Resource, h.Set);
+            }
+            Recount(v);
         }
 
         // Shares of full set on the flight fuel page, by vessel and then part id or print. Gone with the scene, so a revert starts from the hangar's levels.

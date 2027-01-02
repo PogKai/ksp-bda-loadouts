@@ -80,6 +80,7 @@ It works at KSC and all around it, and on every runway, including those from Ker
 <div align="center">
 <img src="docs/images/fuel.png" alt="The flight MFD's fuel page, with a fill line on each tank and a mark at the hangar level" width="49%">
 <img src="docs/images/list.png" alt="The flight MFD's list of stores for one station" width="49%">
+<img src="docs/images/adjust.png" alt="The flight MFD's ADJUST page, with arrows to slide a missile on its rail" width="49%">
 </div>
 
 <br>
@@ -99,7 +100,7 @@ It works at KSC and all around it, and on every runway, including those from Ker
 ## Good to know
 
 * **Multiplayer:** works with LunaMultiplayer. Other players see your new stores and fuel even if they don't have this mod. You can only change a craft you control
-* **Moving a store on its pylon:** use the editor's own offset and rotate tools. The fit is kept for that station, so swaps, loadouts and rearms put the next store in the same place. **Reset fit** undoes it
+* **Moving a store on its pylon:** in the hangar, pick its station and press **Offset** or **Rotate**, then drag an arrow or ring on the picture or use the step buttons. Hold Shift for fine steps. The editor's own tools work too. On the runway, press **ADJUST** in the store list, set the position and press **APPLY**. The fit is kept for that station, so swaps, loadouts and rearms put the next store in the same place. **Reset fit** undoes it
 * **Rockets:** ships open side-on with the nose up, and their stations are numbered from the top down. With radial symmetry, everything you do applies to the whole ring, side boosters included
 * **Empty tanks:** a tank left empty in the hangar has no bar on the fuel page until you choose to show it
 * **Battle damage:** a destroyed station shows as LOST IN FLIGHT. The others keep their numbers, and REARM carries on without it until the next launch

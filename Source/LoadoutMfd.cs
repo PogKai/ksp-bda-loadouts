@@ -7,7 +7,7 @@ namespace BDALoadouts
 {
     public partial class LoadoutMfd
     {
-        enum Page { Stations, Weapons, Presets, SaveName, Stock, Stores, Confirm, Fuel }
+        enum Page { Stations, Weapons, Presets, SaveName, Stock, Stores, Confirm, Fuel, Fit }
 
         const int W = 676, H = 620;
         // List rows, and the width of one character of the screen font.
@@ -100,6 +100,7 @@ namespace BDALoadouts
         public void Escape()
         {
             if (menu != null) menu = null;
+            else if (FitDragging) CancelFit();
             else if (Typing) StopTyping();
             else if (HelpPinned) HelpPinned = false;
             else if (PickMode) { PickMode = false; Say(""); }
@@ -107,6 +108,8 @@ namespace BDALoadouts
             else if (numbering) EndNumbering();
             else if (setup && CloseUp != null) SetCloseUp(null);
             else if (setup) Setup = false;
+            else if (page == Page.Fit) LeaveFit();
+            else if (FitOn) FitMode = FitTool.None;
             else if (!Studio && page == Page.Weapons) Back();
             else if (CloseUp != null || page != Page.Stations) { SetCloseUp(null); Select(null); }
         }
@@ -285,7 +288,7 @@ namespace BDALoadouts
             nextFit = Time.unscaledTime + 0.5f;
             view.Resize(TexW, TexH); DrawView(); shown.Clear();
         }
-        public void Hide() { if (Open) SaveSettings(); pendingStore = null; menu = null; storeRoot = null; PickingStore = PickingFocus = false; clearUntil = 0; pending = null; Typing = HelpPinned = false; if (CloseUp != null) SetCloseUp(null); Open = false; PickMode = false; setup = numbering = false; mountSel = null; selected = null; group.Clear(); page = Page.Stations; }
+        public void Hide() { EndFit(); if (Open) SaveSettings(); pendingStore = null; menu = null; storeRoot = null; PickingStore = PickingFocus = false; clearUntil = 0; pending = null; Typing = HelpPinned = false; if (CloseUp != null) SetCloseUp(null); Open = false; PickMode = false; setup = numbering = false; mountSel = null; selected = null; group.Clear(); page = Page.Stations; }
 
         public void Refresh()
         {
@@ -320,6 +323,8 @@ namespace BDALoadouts
             mountSel = mountKey == null ? null : all.FirstOrDefault(s => s.Mount == mountKey);
             selected = selKey == null ? null : slots.FirstOrDefault(s => s.Key == selKey);
             group.Clear(); if (selected != null) group.AddRange(slots.Where(s => groupKeys.Contains(s.Key)));
+            KeepDrag();
+            if (selected == null && page == Page.Fit) LeaveFit();
             if (selected == null && page == Page.Weapons) page = Page.Stations;
             LearnTrims();
         }
@@ -514,7 +519,8 @@ namespace BDALoadouts
                 var mine = Shown.Where(x => x.Alive).ToList();
                 float tw = Studio ? PageTag(screen.x + 6, screen.y + 4, "CLOSE-UP", setup ? Amber : Green) + 8 : 0;
                 string count = mine.Count(x => x.Weapon != null) + (Studio ? "/" + mine.Count : " OF " + mine.Count + " LOADED");
-                if (!Studio) Label(Mid(Title(screen.y + 4, "CLOSE-UP", CloseUp.partInfo.title)), count, textMidDim);
+                if (!Studio && page == Page.Fit) Label(Mid(Title(screen.y + 4, "ADJUST", selected?.Info != null ? "STA " + selected.Number + "  " + selected.Info.Title : "")), FitMode == FitTool.Offset && FitLead != null ? FitAmount(FitLead, fitPick).ToUpperInvariant() : "", textMidDim);
+                else if (!Studio) Label(Mid(Title(screen.y + 4, "CLOSE-UP", CloseUp.partInfo.title)), count, textMidDim);
                 else Label(new Rect(screen.x + 6 + tw, screen.y + 4, titleW - tw, 18), Short(CloseUp.partInfo.title.ToUpperInvariant(), (int)((titleW - tw) / CharW) - count.Length - 2) + "  " + count, setup ? textAmber : text);
                 if (Studio && Btn(new Rect(screen.x + 6, screen.y + 24, 96, 20), "Whole craft", "Go back to the whole craft, at the angle you left it")) Flip();
             }
@@ -539,6 +545,7 @@ namespace BDALoadouts
 
             if (!painting && Event.current.type == EventType.Layout) FuelLeft();
             KeepClear();
+            FitInput();
             if (page == Page.Stations || page == Page.Weapons && !fullList) DrawStations();
             if (Studio) GUI.DrawTexture(side, panel);
             if (numbering) DrawNumbering();
@@ -557,7 +564,7 @@ namespace BDALoadouts
                 string focus = GUI.GetNameOfFocusedControl();
                 Typing = (page == Page.SaveName && focus == "bdalName") || (page == Page.Weapons && focus == "bdalFind") || (page == Page.Stock && focus == "bdalStockFind") || focus == "bdalOnlyFind";
             }
-            DrawFront();
+            DrawFront(); DrawFit();
 
             if (Studio) Toolbar();
             DrawStatus();
@@ -644,10 +651,10 @@ namespace BDALoadouts
             var keep = GUI.color; GUI.color = Color.black; GUI.DrawTexture(new Rect(screen.x + 4, screen.y, screen.width - 8, screen.height), Texture2D.whiteTexture); GUI.color = keep;
             bool list = page == Page.Weapons && selected != null, loads = page == Page.Presets, saving = page == Page.SaveName || Confirming;
             float x = screen.x + 8, y = screen.y + 4;
-            string title = "HELP: " + (list ? "CHOOSING A STORE" : loads ? "LOADOUTS" : saving ? "SAVING A LOADOUT" : FuelOpen ? "FUEL" : "STATIONS");
+            string title = "HELP: " + (page == Page.Fit ? "ADJUSTING A STORE" : list ? "CHOOSING A STORE" : loads ? "LOADOUTS" : saving ? "SAVING A LOADOUT" : FuelOpen ? "FUEL" : "STATIONS");
             PageTag(screen.center.x - (textTag.CalcSize(new GUIContent(title)).x + 10) / 2, y, title, Amber);
             y += 20;
-            var rows = HelpRows(list ? "list" : loads ? "loadouts" : saving ? "saving" : FuelOpen ? "fuel" : "stations", Radial, Upright, Lost.Count > 0);
+            var rows = HelpRows(page == Page.Fit ? "fit" : list ? "list" : loads ? "loadouts" : saving ? "saving" : FuelOpen ? "fuel" : "stations", Radial, Upright, Lost.Count > 0);
             float inset = Mathf.Max(0, (screen.width - 16 - HelpWidth(rows)) / 2);
             foreach (var r in rows)
             {
@@ -695,6 +702,7 @@ namespace BDALoadouts
                 Tip("Arrow keys", "Turn the page; the mouse wheel does too"),
                 Head("OTHER KEYS"),
                 Tip(radial ? "RING" : "MIRROR", radial ? "When boxed, loads the whole ring" : "When boxed, loads the other side too"),
+                Tip("ADJUST", "Slide or turn the store on its mount"),
                 Tip("UNLOAD", "Take the store off"),
                 Tip("PREV/NEXT STA", "Go to another station's list"),
                 Tip("BACK", "Leave without changing anything"),
@@ -703,6 +711,22 @@ namespace BDALoadouts
                 Tip("A-G", "Air-to-ground", "PODS", "Targeting and ECM"),
                 Tip("BOMB", "Bombs", "TANK", "Drop tanks"),
                 Tip("TORP", "Torpedoes", "OTHER", "Everything else"),
+            };
+            if (page == "fit") return new List<HelpRow>
+            {
+                Head("MOVE THE STORE"),
+                Tip("OFFSET", "Slide it: drag an arrow"),
+                Tip("ROTATE", "Turn it: drag a ring"),
+                Tip("Lowest keys", "Move it one step, right side"),
+                Tip("AXIS", "Which way those two keys go"),
+                Tip("STEP", "Coarse, fine or free"),
+                Head("FINISH"),
+                Tip("APPLY", "Put the store where the picture shows"),
+                Tip("RESET FIT", "Its usual position; then press APPLY"),
+                Tip("BACK", "Leave; what is not applied is dropped"),
+                Head("GOOD TO KNOW"),
+                Tip("SYM", "Boxed: the matching store moves too"),
+                Tip("Right-drag", "Turn the view to reach a hidden arrow"),
             };
             if (page == "loadouts") return new List<HelpRow>
             {
@@ -1076,9 +1100,10 @@ namespace BDALoadouts
         void Frame(bool craft)
         {
             bool help = false, list = craft && page == Page.Weapons && selected != null, loads = craft && page == Page.Presets;
-            bool saving = craft && page == Page.SaveName, asking = craft && Confirming, stations = craft && page == Page.Stations, fuels = craft && FuelOpen;
+            bool saving = craft && page == Page.SaveName, asking = craft && Confirming, stations = craft && page == Page.Stations, fuels = craft && FuelOpen, fits = craft && page == Page.Fit;
             // Left: the pages, or what the store list can do.
-            if (list)
+            if (fits) help = FitKeys();
+            else if (list)
             {
                 var picked = Picked; var mirrors = Mirrors(picked);
                 Osb(0, "BACK", "Back to the stations without changing anything", false, () => Back());
@@ -1101,7 +1126,8 @@ namespace BDALoadouts
             }
             else for (int i = 0; i < 5; i++) Osb(i, null, null, false, null);
             // Right: what the page can do; the lowest two turn the pages of a long list.
-            if (stations)
+            if (fits) { }
+            else if (stations)
             {
                 Osb(5, "MULTI\nPICK", "Pick several stations, then one store for all of them", multi, ToggleMulti);
                 Osb(6, "REARM", "Put back the stores fired or dropped since launch, refuel the tanks to their launch levels or the ones set on the fuel page, and refill gun ammo and countermeasures", false, Turnaround);
@@ -1126,7 +1152,8 @@ namespace BDALoadouts
             }
             else if (list)
             {
-                Osb(5, Picked.Count == 1 && selected.Manual && selected.Weapon == null ? "REMOVE\nPOINT" : null, "Take this hardpoint off the craft", false, () => RemovePoint(selected));
+                if (Picked.Any(OnMount)) Osb(5, "ADJUST", "Slide or turn the store on its mount", false, OpenFit);
+                else Osb(5, Picked.Count == 1 && selected.Manual && selected.Weapon == null ? "REMOVE\nPOINT" : null, "Take this hardpoint off the craft", false, () => RemovePoint(selected));
                 bool one = Picked.Count == 1 && Steppable.Count > 1;
                 Osb(6, one ? "PREV\nSTA" : null, "The store list of the station before this one", false, () => StepStation(-1));
                 Osb(7, one ? "NEXT\nSTA" : null, "The store list of the next station", false, () => StepStation(1));
@@ -1140,7 +1167,7 @@ namespace BDALoadouts
                 Osb(8, selected != null ? "CHOOSE\nSTORE " + Picked.Count : multi ? null : "FUEL", selected != null ? "Pick one store for every station you picked" : "See how full every tank is, and fill them", false, selected != null ? (System.Action)OpenList : OpenFuel);
                 Osb(9, CloseUp != null ? "BACK" : CanFlip ? "LAST\nPYLON" : null, CloseUp != null ? "Back to the whole craft, at the angle you left it" : CanFlip ? "Return to " + lastPart.partInfo.title : null, false, Flip);
             }
-            else if (!fuels)
+            else if (!fuels && !fits)
             {
                 Osb(8, paged ? PageUp : null, "Previous page", false, () => TurnPage(-1));
                 Osb(9, paged ? PageDown : null, "Next page; after the last it starts again", false, () => TurnPage(1));
@@ -1178,7 +1205,7 @@ namespace BDALoadouts
             }
             else for (int i = 15; i < 20; i++)
             {
-                if (i == 17 && stations) Osb(i, "SYM " + SymName.ToUpperInvariant(), "Also load the matching stations: off, mirror (left and right) or radial (around the ship)", sym, NextSymmetry);
+                if (i == 17 && (stations || fits)) Osb(i, "SYM " + SymName.ToUpperInvariant(), "Also load the matching stations: off, mirror (left and right) or radial (around the ship)", sym, NextSymmetry);
                 else Osb(i, null, null, false, null);
             }
             for (int i = 10; i < 15; i++) Osb(i, null, null, false, null);
@@ -1516,6 +1543,7 @@ namespace BDALoadouts
             Vector3 look = Upright ? dorsal : nose, up = Upright ? nose : dorsal;
             var turn = Quaternion.AngleAxis(yaw, up) * Quaternion.AngleAxis(pitch, Vector3.Cross(up, -look).normalized);
             view.Above = Studio ? 0 : (FuelOpen ? 84 : 60) / screen.height; view.Under = Studio ? 0 : 58 / screen.height;
+            view.LooseMoves = FitMoves();
             view.Draw(turn * look, turn * up);
         }
 
@@ -1573,7 +1601,7 @@ namespace BDALoadouts
                     // Ends on the station's ring (16 px when picked), so it visibly meets the node.
                     var end = to - d.normalized * 6f; Line(from, elbow); Line(elbow, end); LineEnds[pk] = end;
                 }
-                bool fit = CanResetFit; float right = inner.xMax;
+                float right = inner.xMax;
                 if (CanZoom) { right -= 54; if (Btn(new Rect(right + 4, inner.y, 50, 18), "Focus", "See the part this station is on close up")) ZoomPicked(); }
                 if (mirrors.Count > 0)
                 {
@@ -1587,11 +1615,10 @@ namespace BDALoadouts
                 float tag = PageTag(inner.x, inner.y, Short(sta, Mathf.Max(8, (int)((right - inner.x - 14) / 8))), Green);
                 Hint(new Rect(inner.x, inner.y, tag, 18), Headline(picked, mirrors));
                 top = inner.y + 22;
-                if (fit && Btn(new Rect(inner.xMax - 74, top, 74, 18), "Reset fit", "Forget the position and rotation you gave this weapon on this station")) ResetFit();
                 string lim = picked.Count > 1 || selected.Only == null ? "" : "  ·  takes " + selected.Only.Count + (selected.Only.Count == 1 ? " part" : " parts");
                 string on = picked.Count > 1 ? picked.Count + " stations picked" : selected.Host.partInfo.title;
-                Label(new Rect(inner.x, top, inner.width, 18), Short(on, (int)((inner.width - (fit ? 78 : 0)) / CharW) - lim.Length) + lim, textDim);
-                top += 24;
+                Label(new Rect(inner.x, top, inner.width, 18), Short(on, (int)(inner.width / CharW) - lim.Length) + lim, textDim);
+                top = FitPanel(inner, top + 22);
             }
             else
             {
@@ -2035,7 +2062,7 @@ namespace BDALoadouts
                 Time.realtimeSinceStartup < messageUntil ? message : "");
             var bar = Studio ? new Rect(12, Window.height - 26, Window.width - 40, 18) : new Rect(screen.x + 6, screen.yMax - 20, screen.width - 12, 18);
             string hint = line.Length > 0 ? line : Studio ? "Right-drag turn  ·  Middle-drag pan  ·  Wheel zoom  ·  Ctrl+Z undo · Ctrl+Y redo"
-                : FuelOpen ? (tanks.Count > 1 ? "CLICK A TANK TO SET ONLY THAT ONE" : "") : page != Page.Stations ? "" : selected != null ? "THEN CHOOSE STORE, RIGHT" : multi ? "CLICK THE STATIONS TO LOAD" : CloseUp != null ? "CLICK A POINT TO LOAD IT" : "CLICK A STATION TO LOAD IT";
+                : page == Page.Fit ? (FitDue ? "PRESS APPLY TO MOVE IT" : CanUseFit ? "DRAG A HANDLE OR USE THE KEYS, RIGHT" : "") : FuelOpen ? (tanks.Count > 1 ? "CLICK A TANK TO SET ONLY THAT ONE" : "") : page != Page.Stations ? "" : selected != null ? "THEN CHOOSE STORE, RIGHT" : multi ? "CLICK THE STATIONS TO LOAD" : CloseUp != null ? "CLICK A POINT TO LOAD IT" : "CLICK A STATION TO LOAD IT";
             string left = Studio
                 ? (setup ? slots.Count + " hardpoints of " + all.Count + " nodes" : armed + " of " + slots.Count + " stations loaded  ·  " + kg.ToString("0") + " kg of stores")
                 : "LOADED " + armed + "/" + slots.Count + "   STORES " + kg.ToString("0") + " KG" + FuelText;
@@ -2150,27 +2177,32 @@ namespace BDALoadouts
         }
 
         // Each change keeps what its stations held before and after, so Ctrl+Z and Ctrl+Y step through them.
-        class Change { public string Key, Before, After; public ConfigNode Was, Now; }
+        class Change { public string Key, Before, After; public ConfigNode Was, Now; public Trim FitWas, FitNow; }
         readonly List<List<Change>> undo = new List<List<Change>>(), redo = new List<List<Change>>();
         static string Held(Slot s) => s.Weapon != null ? s.Info.Name : "";
 
         public void Undo(bool back = true)
         {
             if (FuelOpen) { UndoFuel(back); return; }
+            if (page == Page.Fit && (FitDragging || FitDue)) { EndFit(); pend.Clear(); DrawView(); Say("CHANGES DROPPED"); return; }
             var from = back ? undo : redo;
             if (Blocked()) return;
             if (!Editable || from.Count == 0) { Say(back ? "NOTHING TO UNDO" : "NOTHING TO REDO"); return; }
+            EndFit();
             var step = from[from.Count - 1]; from.RemoveAt(from.Count - 1);
-            var changes = new List<KeyValuePair<Slot, WeaponInfo>>();
+            var changes = new List<KeyValuePair<Slot, WeaponInfo>>(); var fits = new List<KeyValuePair<Slot, Trim>>();
             foreach (var c in step)
             {
                 // A station changed some other way since this step can't be stepped back safely.
                 var s = slots.FirstOrDefault(x => x.Key == c.Key);
                 if (s == null || Held(s) != (back ? c.After : c.Before)) { undo.Clear(); redo.Clear(); Say("LOADOUT CHANGED ELSEWHERE, UNDO CLEARED"); return; }
+                if (c.FitNow != null) { fits.Add(new KeyValuePair<Slot, Trim>(s, back ? c.FitWas : c.FitNow)); continue; }
                 string want = back ? c.Before : c.After; s.State = back ? c.Was : c.Now;
                 changes.Add(new KeyValuePair<Slot, WeaponInfo>(s, want.Length > 0 ? WeaponCatalog.Find(want) : null));
             }
-            Apply(changes, false);
+            if (fits.Count > 0 && Studio) PlaceFits(fits);
+            else if (fits.Count > 0) { pend.Clear(); foreach (var kv in fits) pend[kv.Key.Key] = kv.Value; ApplyFits(false); }
+            else Apply(changes, false);
             (back ? redo : undo).Add(step);
             Say(back ? "UNDONE" : "REDONE");
         }

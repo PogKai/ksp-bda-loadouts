@@ -110,7 +110,7 @@ namespace BDALoadouts
             bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) || Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
             // Typed letters must not stage or throttle the craft, and KSP reads Ctrl+Z as Z, full throttle.
             SetKeysLock(mfd.Visible && mfd.Typing ? ControlTypes.KEYBOARDINPUT : ctrl && HighLogic.LoadedSceneIsFlight && (mfd.CanUndo || keys == ControlTypes.THROTTLE_CUT_MAX) ? ControlTypes.THROTTLE_CUT_MAX : ControlTypes.None);
-            if (!Input.GetMouseButton(0)) mfd.EndDrag();
+            if (!Input.GetMouseButton(0)) { mfd.EndDrag(); mfd.EndFit(); }
             if (!mfd.Open) { SetLock(false); return; }
             if (HighLogic.LoadedSceneIsFlight && Time.time > nextFlightRefresh) { nextFlightRefresh = Time.time + 2f; dirty = true; }
             if (dirty) { dirty = false; mfd.Refresh(); }
@@ -120,7 +120,7 @@ namespace BDALoadouts
             if (!over && (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1) || Input.GetMouseButtonDown(2) || Input.mouseScrollDelta.y != 0)) mfd.StopTyping();
             mfd.TurnByMouse();
             if (mfd.Hidden) { SetLock(false); return; }
-            SetLock(over || mfd.PickMode || mfd.Turning);
+            SetLock(over || mfd.PickMode || mfd.Turning || mfd.FitDragging);
             // Over the MFD (or anywhere in flight) Ctrl+Z and Ctrl+Y step through loadout changes; the editor's own undo is locked there.
             if (ctrl && (over || HighLogic.LoadedSceneIsFlight) && !mfd.Typing)
             {

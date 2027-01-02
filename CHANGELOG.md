@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+Offset and Rotate tools, in the hangar and on the runway. Pick a loaded station, then drag an arrow or ring on the picture, or use the step buttons. On the runway press ADJUST to open them and APPLY to move the store. The matching store on the other side follows, and swaps, loadouts and rearms keep the position.
+
+Also fixed errors in the log when pausing after a rearm.
+
 ## 0.5.2
 
 Rearming in Luna Multiplayer now sends the finished loadout together so other players spend less time waiting for the plane to reload.

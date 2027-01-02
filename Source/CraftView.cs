@@ -18,6 +18,26 @@ namespace BDALoadouts
             if (ids.SetEquals(dimIds)) return;
             dimIds.Clear(); dimIds.UnionWith(ids); stale = true;
         }
+        // Parts being moved by hand are left out of the merged copy and drawn where they are now, so a drag does not rebuild it.
+        readonly HashSet<int> looseIds = new HashSet<int>();
+        readonly HashSet<Renderer> loose = new HashSet<Renderer>();
+        readonly List<KeyValuePair<Mesh, Transform>> looseMeshes = new List<KeyValuePair<Mesh, Transform>>(); readonly List<Part> looseOwner = new List<Part>();
+        // World moves for loose parts shown somewhere other than where they are.
+        public Dictionary<Part, Matrix4x4> LooseMoves;
+        Material looseFill, looseWire;
+        public bool SetLoose(IEnumerable<Part> parts)
+        {
+            var ids = new HashSet<int>(parts.Where(p => p != null).Select(p => p.GetInstanceID()));
+            if (ids.SetEquals(looseIds)) return false;
+            looseIds.Clear(); looseIds.UnionWith(ids); FindLoose(); stale = true; return true;
+        }
+        void FindLoose()
+        {
+            loose.Clear(); if (looseIds.Count == 0) return;
+            foreach (var r in filters.Where(f => f != null).Select(f => f.GetComponent<Renderer>()).Concat(skins.Cast<Renderer>()))
+            { var p = r != null ? r.GetComponentInParent<Part>() : null; if (p != null && looseIds.Contains(p.GetInstanceID())) loose.Add(r); }
+        }
+        public void Regather() => stale = true;
         // Centre is kept relative to the craft's root, so a floating-origin shift between redraws moves it with the craft.
         Vector3 centerLocal, right, up, look;
         Transform root; int shape; bool stale = true;
@@ -33,6 +53,7 @@ namespace BDALoadouts
         readonly List<bool> dimSource = new List<bool>(); // per gathered mesh, before merging
 
         public Vector3 Right => right;
+        public Vector3 Up => up;
         // Points from the craft toward the camera.
         public Vector3 Look => look;
         // 1 = whole craft fits; Pan is metres along screen right and up.
@@ -57,6 +78,8 @@ namespace BDALoadouts
             wire = Make(sh, new Color(0.25f, 1f, 0.35f, 0.55f), 0, 4);
             dimFill = Make(sh, new Color(0.01f, 0.08f, 0.02f, 1f), 1, 4);
             dimWire = Make(sh, new Color(0.25f, 1f, 0.35f, 0.16f), 0, 4);
+            looseFill = Make(sh, new Color(0.06f, 0.36f, 0.12f, 1f), 1, 4);
+            looseWire = Make(sh, new Color(0.7f, 1f, 0.75f, 0.8f), 0, 4);
             fuelMat = new[] { Make(sh, new Color(0.08f, 0.55f, 0.18f, 1f), 1, 4), Make(sh, new Color(0.6f, 0.36f, 0.04f, 1f), 1, 4), Make(sh, new Color(0.8f, 1f, 0.8f, 1f), 0, 4), Make(sh, new Color(1f, 0.75f, 0.2f, 1f), 0, 4) };
         }
 
@@ -200,6 +223,7 @@ namespace BDALoadouts
                 filters.AddRange(p.FindModelComponents<MeshFilter>().Where(m => !IsGlow(m.GetComponent<Renderer>())));
                 skins.AddRange(p.FindModelComponents<SkinnedMeshRenderer>().Where(r => !IsGlow(r)));
             }
+            FindLoose();
         }
 
         // Cheap fingerprint of every mesh and its place on the craft; procedural wings and moving parts change it.
@@ -210,6 +234,7 @@ namespace BDALoadouts
             {
                 if (mf == null) { h = h * 31 + 1; continue; }
                 var m = mf.sharedMesh; var r = mf.GetComponent<MeshRenderer>();
+                if (r != null && loose.Contains(r)) continue;
                 bool on = m != null && mf.gameObject.activeInHierarchy && r != null && r.enabled;
                 h = h * 31 + (on ? m.GetInstanceID() * 7 + m.vertexCount : 3);
                 if (!on) continue;
@@ -227,13 +252,14 @@ namespace BDALoadouts
         {
             Gathers++;
             var inv = root != null ? root.worldToLocalMatrix : Matrix4x4.identity;
-            solid.Clear(); meshes.Clear(); DrawnParts.Clear(); dimMeshes.Clear(); dimSource.Clear(); sources.Clear(); shells.Clear(); fuelStale = true;
+            solid.Clear(); meshes.Clear(); DrawnParts.Clear(); dimMeshes.Clear(); dimSource.Clear(); looseMeshes.Clear(); looseOwner.Clear(); sources.Clear(); shells.Clear(); fuelStale = true;
             foreach (var m in baked) Object.Destroy(m); baked.Clear();
             foreach (var mf in filters)
             {
                 if (mf == null || mf.sharedMesh == null || !mf.gameObject.activeInHierarchy) continue;
                 var r = mf.GetComponent<MeshRenderer>();
                 if (r == null || !r.enabled) continue;
+                if (loose.Contains(r)) { looseMeshes.Add(new KeyValuePair<Mesh, Transform>(mf.sharedMesh, mf.transform)); looseOwner.Add(mf.GetComponentInParent<Part>()); continue; }
                 meshes.Add(new KeyValuePair<Mesh, Matrix4x4>(mf.sharedMesh, inv * mf.transform.localToWorldMatrix));
                 var owner = mf.GetComponentInParent<Part>(); if (owner != null) DrawnParts.Add(owner);
                 dimSource.Add(owner != null && dimIds.Contains(owner.GetInstanceID())); sources.Add(new KeyValuePair<Part, KeyValuePair<Mesh, Matrix4x4>>(owner, meshes[meshes.Count - 1]));
@@ -242,6 +268,7 @@ namespace BDALoadouts
             {
                 if (sr == null || !sr.enabled || !sr.gameObject.activeInHierarchy || sr.sharedMesh == null) continue;
                 var m = new Mesh(); sr.BakeMesh(m); baked.Add(m);
+                if (loose.Contains(sr)) { looseMeshes.Add(new KeyValuePair<Mesh, Transform>(m, sr.transform)); looseOwner.Add(sr.GetComponentInParent<Part>()); continue; }
                 meshes.Add(new KeyValuePair<Mesh, Matrix4x4>(m, inv * sr.transform.localToWorldMatrix));
                 var owner = sr.GetComponentInParent<Part>(); if (owner != null) DrawnParts.Add(owner);
                 dimSource.Add(owner != null && dimIds.Contains(owner.GetInstanceID())); sources.Add(new KeyValuePair<Part, KeyValuePair<Mesh, Matrix4x4>>(owner, meshes[meshes.Count - 1]));
@@ -292,6 +319,10 @@ namespace BDALoadouts
             flush();
             }
             meshes.Clear(); meshes.AddRange(keep);
+            // Loose parts still count toward the fit, from where they were at the last rebuild.
+            var toRoot = root != null ? root.worldToLocalMatrix : Matrix4x4.identity;
+            foreach (var kv in looseMeshes.Where(x => x.Key.isReadable && x.Value != null))
+            { kv.Key.GetVertices(tmpV); var at = toRoot * kv.Value.localToWorldMatrix; foreach (var q in tmpV) points.Add(at.MultiplyPoint3x4(q)); }
         }
 
         // Flares and glows have no surface and would draw as solid plates. Blending particle shaders are also glass, so of those only flat discs go.
@@ -357,6 +388,7 @@ namespace BDALoadouts
                 cb.ClearRenderTarget(true, true, Color.black);
                 cb.SetViewProjectionMatrices(view, proj);
                 foreach (var kv in meshes) for (int i = 0; i < kv.Key.subMeshCount; i++) cb.DrawMesh(kv.Key, toWorld * kv.Value, dimMeshes.Contains(kv.Key) ? dimFill : fill, i);
+                DrawLoose(cb, looseFill);
                 Graphics.ExecuteCommandBuffer(cb);
             }
             using (var cb = new UnityEngine.Rendering.CommandBuffer { name = "BDALoadouts wire" })
@@ -364,6 +396,7 @@ namespace BDALoadouts
                 cb.SetRenderTarget(Texture);
                 cb.SetViewProjectionMatrices(view, proj);
                 foreach (var kv in meshes) for (int i = 0; i < kv.Key.subMeshCount; i++) cb.DrawMesh(kv.Key, toWorld * kv.Value, dimMeshes.Contains(kv.Key) ? dimWire : wire, i);
+                DrawLoose(cb, looseWire);
                 GL.wireframe = true; Graphics.ExecuteCommandBuffer(cb); GL.wireframe = false;
             }
             if (fuel == null) return;
@@ -382,6 +415,16 @@ namespace BDALoadouts
                 foreach (var kv in tanks) for (int i = 0; i < kv.Key.subMeshCount; i++) cb.DrawMesh(kv.Key, Matrix4x4.Translate(look * 0.02f) * toWorld * kv.Value, dimWire, i);
                 for (int i = 2; i < 4; i++) for (int k = -1; k <= 1; k++) cb.DrawMesh(fuelMesh[i], Matrix4x4.Translate(look * 0.03f + up * k * px) * toWorld, fuelMat[i], 0);
                 GL.wireframe = true; Graphics.ExecuteCommandBuffer(cb); GL.wireframe = false;
+            }
+        }
+
+        void DrawLoose(UnityEngine.Rendering.CommandBuffer cb, Material m)
+        {
+            for (int k = 0; k < looseMeshes.Count; k++)
+            {
+                var kv = looseMeshes[k]; if (kv.Key == null || kv.Value == null) continue;
+                Matrix4x4 move, at = kv.Value.localToWorldMatrix; if (LooseMoves != null && looseOwner[k] != null && LooseMoves.TryGetValue(looseOwner[k], out move)) at = move * at;
+                for (int i = 0; i < kv.Key.subMeshCount; i++) cb.DrawMesh(kv.Key, at, m, i);
             }
         }
 
@@ -422,7 +465,7 @@ namespace BDALoadouts
             foreach (var m in baked) Object.Destroy(m); baked.Clear();
             if (Texture != null) { Texture.Release(); Object.Destroy(Texture); }
             foreach (var m in fuelMesh) if (m != null) Object.Destroy(m); foreach (var m in fuelMat) Object.Destroy(m);
-            Object.Destroy(fill); Object.Destroy(wire); Object.Destroy(dimFill); Object.Destroy(dimWire);
+            Object.Destroy(fill); Object.Destroy(wire); Object.Destroy(dimFill); Object.Destroy(dimWire); Object.Destroy(looseFill); Object.Destroy(looseWire);
         }
     }
 }
